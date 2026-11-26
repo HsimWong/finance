@@ -10,6 +10,7 @@
 
 - 后端 **无框架 Go**（标准库 net/http，可用库不引 Web 框架）；前端**原生 HTML+CSS+JS，无构建**；数据库 **本地 SQLite**，截图 BLOB 入库；敏捷增量开发。
 - **改完 `src/frontend/js/*.js` 必须 `node --check`**（node v22 可用）。`go test` 抓不到 JS 语法错误。2026-11-18 因 `renderSettings()` 里 `const cats` 重复声明导致整个 app.js 不执行、全站白屏，用户误以为数据库丢了。排查用 Node 内置 WebSocket 连 Chrome `--remote-debugging-port` 走 CDP 收 `Runtime.exceptionThrown`；`--screenshot` 会把空页面拍下来误导判断。前端静态文件改动无需重编译/动库，强刷即生效。
+- **每次功能变更都要追加 `src/frontend/changelog.json`**（`{ok:true,data:[{date,title,tag,items}]}`，新条目放最前）。电脑端「更新日志」tab 直接读这个静态文件；不写后端、不做 Markdown 解析。纯前端静态改动强刷即生效。
 - **CSS 里必须有 `[hidden]{display:none !important}`**：`.view{display:grid}` 等作者样式会覆盖浏览器默认的 `[hidden]` 规则，导致 `hidden` 属性失效、多个视图同时显示。2026-11-20 移动端账单页上方一直出现拍照入口就是这个原因；切换视图的验证要查 computed display，不能只查 `el.hidden`。
 - **动数据库前必须先备份并验证**：`python scripts/db_admin.py backup --label before-xxx` → `verify` → 才改结构 → 启动后 `info` 核对行数。绝不删库重来。
 - **备份只保留最新一份**（用户 2026-11-18 明确），其余全删省空间。已在 `backupDB`（Go）与 `db_admin.py` 实现自动收敛（含孤立 -wal/-shm 清理、restore 保护来源）。变更过程中保留变更前快照，**任务收尾时**收敛到唯一一份。此规则覆盖旧的"startup 20 份/auto 48 份/daily 永久"约定。
@@ -25,7 +26,7 @@
 - **OCR**：RapidOCR+ONNX 本地离线（sidecar `scripts/ocr.py`，stdin 图片→stdout JSON），Go 侧 `OCRProvider` 可插拔、启动自检、失败降级粘贴文本。**识别结果不直接落库**：先填入表单、低置信标黄、明细可编辑，用户确认后一次事务写 entries+stock_items+stock_movements。
 - **库存品类（v5 可维护）**：`stock_categories` 表落库，写死 `stockRules` 仅兜底/种子。`loadStockRules()` 运行时读表，自定义（`is_builtin=0`）优先；规则经 `/api/meta` 的 `stock_rules` 下发所有下拉。内置 6 类只在表空时种子。品类 key 稳定，改名同步 `stock_items.category_name`，有引用则拒绝删除。判定优先级 `resolveStockCategory`：显式有效 `category_key` 优先（勿用物品名覆盖）→ 名称匹配 → other → 兜底其他。管理 API `/api/stock-categories`，UI 在基础数据页。
 - **计划单（v4）**：`plans` + `plan_allocations` 多对多关联预算，不动 allocations。clear = 标记 completed + 完成时间，不删任何行。流水挂预算时在同一事务内 clear 整张计划单（`clearPlansForAllocation`），去掉关联不回滚。可 reopen。
-- **数据保护（ADR 0002）**：WAL 下禁止裸拷 db 当备份。`backup.go` 用 `VACUUM INTO` + `user_version` 版本化迁移，变更前强制备份、失败中止启动。schemaVersion 现为 **5**。
+- **数据保护（ADR 0002）**：WAL 下禁止裸拷 db 当备份。`backup.go` 用 `VACUUM INTO` + `user_version` 版本化迁移，变更前强制备份、失败中止启动。schemaVersion 现为 **6**（v6 新增点菜 `dish_wishes`，图片复用 screenshots）。
 - **访问口令**：`auth.go` 的 authGate，Cookie(`finance_access` 30 天)/`?token=`/`X-Access-Token` 三种，常量时间比较，同 IP 10 分钟失败 10 次 429。口令来自 `.env` 的 `ACCESS_TOKEN`，空则关闭（仅可信内网）。公网必须开启。`isPublicStatic` 仅放行 `/manifest.json`、`/sw.js`、`/icons/*` 供 PWA 安装（浏览器拉 manifest 不带页面 Cookie，不放行会 401 装不上）；API/页面仍严格鉴权。
 - **配置**：`config.go` 解析 `.env`（KEY=VALUE，export/引号），优先级 `-addr` > 环境变量 > .env > 默认。`ACCESS_TOKEN` 不入库，模板 `.env.example`。
 - **手机端 PWA（2026-11-19，11-20 改版）**：`mobile.html`+`js/mobile.js`+`css/mobile.css` 是 app 式布局，底部导航 **记账 / 账单 / 总览**。记账页支持手动+拍照 OCR；账单页只查看，每条账单点开二级页看截图、标签、预算归属；总览页聚合预算、使用情况、计划单、库存、基础数据，均可点进二级页。二级页用全屏 `.sheet` + `history.pushState/popstate`，Android 返回键可关。API 全部相对路径，`GET api/entries/{id}` 已含 tags/allocation_name/screenshot_id。`manifest.json`+`sw.js`+`icons/` 为 PWA 外壳，SW 只缓存 app shell 不缓存 API。共用 Cookie，`isMobileUA` 在 `GET /` 302 到手机页，`/?desktop=1` 强制电脑版，iPad 不判移动。

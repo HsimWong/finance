@@ -1,6 +1,7 @@
 package main
 
 import (
+	"database/sql"
 	"fmt"
 	"io"
 	"net/http"
@@ -68,6 +69,11 @@ func registerAPI(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/stock-categories", handleCreateStockCategory)
 	mux.HandleFunc("PUT /api/stock-categories/{id}", handleUpdateStockCategory)
 	mux.HandleFunc("DELETE /api/stock-categories/{id}", handleDeleteStockCategory)
+
+	mux.HandleFunc("GET /api/dishes", handleListDishes)
+	mux.HandleFunc("POST /api/dishes", handleCreateDish)
+	mux.HandleFunc("PATCH /api/dishes/{id}/status", handleUpdateDishStatus)
+	mux.HandleFunc("DELETE /api/dishes/{id}", handleDeleteDish)
 }
 
 // ---------- 基础数据 ----------
@@ -239,7 +245,16 @@ func readUpload(w http.ResponseWriter, r *http.Request) ([]byte, string, error) 
 	return data, header.Filename, nil
 }
 
+type sqlExecer interface {
+	Exec(query string, args ...any) (sql.Result, error)
+}
+
 func saveScreenshot(data []byte, filename, note string) (int64, string, error) {
+	return insertScreenshot(db, data, filename, note)
+}
+
+// insertScreenshot 同时接受 *sql.DB 与 *sql.Tx；事务内必须传 tx，避免单连接自锁。
+func insertScreenshot(e sqlExecer, data []byte, filename, note string) (int64, string, error) {
 	if len(data) == 0 {
 		return 0, "", fmt.Errorf("文件为空")
 	}
@@ -250,7 +265,7 @@ func saveScreenshot(data []byte, filename, note string) (int64, string, error) {
 	if !strings.HasPrefix(mime, "image/") {
 		return 0, "", fmt.Errorf("只支持图片文件（jpg / png / webp / gif）")
 	}
-	res, err := db.Exec(`INSERT INTO screenshots(filename, mime, size, data, status, note, uploaded_at)
+	res, err := e.Exec(`INSERT INTO screenshots(filename, mime, size, data, status, note, uploaded_at)
 		VALUES(?, ?, ?, ?, 'pending', ?, ?)`, filename, mime, len(data), data, note, nowText())
 	if err != nil {
 		return 0, "", err

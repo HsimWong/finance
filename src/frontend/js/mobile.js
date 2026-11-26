@@ -1,6 +1,6 @@
 // 家庭账本 · 手机 app（PWA）
 // 一级视图：记账（手动 + 拍照 OCR）、账单（按月查看）、总览（预算/使用/计划/库存等）。
-// 二级页面：账单详情、预算、使用情况、计划单、库存、基础数据。
+// 二级页面：账单详情、预算、预算相关流水、使用情况、计划单、库存、基础数据。
 // 约束：所有 API 用相对路径，兼容 /finance/ 子路径反代。
 
 const $ = (s) => document.querySelector(s);
@@ -23,14 +23,16 @@ const state = {
   overview: null,
   plans: null,
   stock: null,
+  dishes: null,        // 点菜列表（想吃的菜）
   edit: null,          // 正在编辑的流水（含回填所需字段）
   allocations: null,   // 编辑页的预算下拉数据
 };
 
 const titles = { add: '记一笔', list: '账单', overview: '总览' };
 const subTitles = {
-  entry: '账单详情', 'entry-edit': '编辑账单', budget: '预算', usage: '使用情况',
-  plans: '计划单', stock: '库存', 'stock-item': '库存详情', base: '基础数据',
+  entry: '账单详情', 'entry-edit': '编辑账单', budget: '预算',
+  'budget-entries': '预算流水', usage: '使用情况',
+  plans: '计划单', dishes: '点菜', stock: '库存', 'stock-item': '库存详情', base: '基础数据',
 };
 
 const esc = (v) =>
@@ -182,6 +184,8 @@ async function loadSub(key, param) {
       return;
     }
 
+    if (key === 'budget-entries') return await loadBudgetEntries(param);
+
     if (key === 'usage') {
       const d = (state.overview && state.overview.period === state.month)
         ? state.overview : await api(`api/dashboard?period=${state.month}`);
@@ -194,6 +198,8 @@ async function loadSub(key, param) {
       $('#m-sub-body').innerHTML = renderPlans(plans);
       return;
     }
+
+    if (key === 'dishes') return await loadDishes();
 
     if (key === 'stock') {
       const period = state.month || currentMonth();
@@ -407,11 +413,12 @@ function renderBudget(d) {
   const list = allocs.length
     ? `<div class="d-list">${allocs.map((a) => {
         const cls = a.status === '超额' ? 'warn' : a.status === '已用完' ? 'done' : '';
-        return `<div class="d-item">
+        return `<button type="button" class="d-item d-item-btn" data-budget-id="${a.id}">
           <div class="d-item-head"><b>${esc(a.name)}</b><span class="d-pill ${cls}">${esc(a.status || '进行中')}</span></div>
           <div class="muted">${esc(a.period)} · ${a.batch === 'first' ? '月初' : '月中'} · ${esc(a.category_name || '未设分类')}</div>
           ${progressLine('已花 ' + a.spent + ' · 剩余 ' + a.remaining, a.progress, pct(a.progress), a.status === '超额' ? 'warn' : 'expense')}
-        </div>`;
+          <div class="muted">点开查看这条预算下的所有流水 ›</div>
+        </button>`;
       }).join('')}</div>`
     : '<div class="empty">本期还没有预分配预算</div>';
 
@@ -429,6 +436,39 @@ function renderBudget(d) {
       <div class="muted">未分配收入 ${esc(d.unallocated)}</div>
     </div>
     <div class="d-card"><h3>预算明细</h3>${list}</div>`;
+}
+
+// 点开某条预算：列出挂在这条预算下的全部流水（不限日期，按时间倒序）。
+async function loadBudgetEntries(id) {
+  const [d, allocs] = await Promise.all([
+    api(`api/entries?allocation_id=${encodeURIComponent(id)}&limit=500`),
+    api(`api/allocations?period=${state.month}`),
+  ]);
+  const a = (allocs || []).find((x) => x.id === Number(id)) || null;
+  if (a) $('#m-sub-title').textContent = `预算 · ${a.name}`;
+  $('#m-sub-body').innerHTML = renderBudgetEntries(a, d);
+}
+
+function renderBudgetEntries(a, d) {
+  const items = d.items || [];
+  const head = a
+    ? `<div class="d-card">
+        <h3>${esc(a.name)}</h3>
+        <div class="muted">${esc(a.period)} · ${a.batch === 'first' ? '月初' : '月中'} · ${esc(a.category_name || '未设分类')}</div>
+        <div class="d-row"><span>预算</span><div>${esc(a.budget)}</div></div>
+        <div class="d-row"><span>已花</span><div>${esc(a.spent)}</div></div>
+        <div class="d-row"><span>剩余</span><div>${esc(a.remaining)}</div></div>
+        ${progressLine('预算使用', a.progress, pct(a.progress), a.status === '超额' ? 'warn' : 'expense')}
+        ${a.note ? `<div class="muted">${esc(a.note)}</div>` : ''}
+      </div>`
+    : '<div class="d-card"><h3>预算流水</h3><div class="muted">这条预算记录已不存在，以下为仍能查到的流水</div></div>';
+
+  return `${head}
+    <div class="d-card">
+      <h3>相关流水</h3>
+      <div class="muted">共 ${d.total || items.length} 笔 · 合计 ${esc(d.sum)}</div>
+    </div>
+    <div class="entry-list">${entriesHtml(items, '这条预算下还没有流水')}</div>`;
 }
 
 // ---------- 使用情况 ----------
@@ -486,6 +526,124 @@ function renderPlans(plans) {
       <div class="muted">流水挂到关联预算时，整张计划单会自动标记完成。</div>
     </div>
     ${list}`;
+}
+
+// ---------- 点菜 ----------
+async function loadDishes() {
+  const items = state.dishes || await api('api/dishes');
+  state.dishes = items || [];
+  $('#m-sub-body').innerHTML = renderDishes(state.dishes);
+}
+
+function renderDishes(items) {
+  const want = items.filter((d) => d.status === 'want').length;
+  const done = items.length - want;
+  const members = (state.meta && state.meta.members) || [];
+  const memberHtml = '<option value="">未指定成员</option>' +
+    members.map((m) => `<option value="${m.id}">${esc(m.name)}</option>`).join('');
+
+  const list = items.length
+    ? `<div class="d-list">${items.map((d) => {
+        const finished = d.status === 'done';
+        const img = d.image_id
+          ? `<img class="dish-img" src="api/screenshots/${d.image_id}/image" alt="菜品图片">`
+          : '<div class="dish-noimg">没图片</div>';
+        return `<div class="dish-item">
+          ${img}
+          <div class="dish-main">
+            <div class="d-item-head"><b>${esc(d.title)}</b><span class="d-pill ${finished ? 'done' : ''}">${finished ? '已做' : '想吃'}</span></div>
+            <div class="muted">${esc(d.member_name || '未指定成员')} · ${esc(fmtTime(d.created_at))}</div>
+            ${d.note ? `<div class="muted">${esc(d.note)}</div>` : ''}
+            ${finished && d.done_at ? `<div class="muted">完成于 ${esc(fmtTime(d.done_at))}</div>` : ''}
+            <div class="dish-actions">
+              <button type="button" class="dish-btn" data-dish-status="${d.id}" data-status="${finished ? 'want' : 'done'}">${finished ? '改回想吃' : '标记已做'}</button>
+              <button type="button" class="dish-btn danger" data-dish-delete="${d.id}">删除</button>
+            </div>
+          </div>
+        </div>`;
+      }).join('')}</div>`
+    : '<div class="empty">还没有点菜，上传想吃什么吧</div>';
+
+  return `
+    <div class="d-card">
+      <h3>点菜 · 想吃什么</h3>
+      <div class="muted">共 ${items.length} 道 · 想吃 ${want} · 已做 ${done}</div>
+      <div class="muted">只记录想吃的菜，不联动账目、预算和库存。</div>
+    </div>
+    <div class="d-card">
+      <h3>上传想吃的</h3>
+      <div class="dish-form">
+        <label class="field"><span>菜名</span><input id="d-title" type="text" maxlength="60" placeholder="例如 红烧肉"></label>
+        <label class="field"><span>备注（可选）</span><input id="d-note" type="text" maxlength="200" placeholder="口味 / 谁爱吃 / 周末做"></label>
+        <div class="dish-row">
+          <label class="field"><span>点菜人</span><select id="d-member">${memberHtml}</select></label>
+          <label class="field"><span>图片（可选）</span><input id="d-file" type="file" accept="image/*"></label>
+        </div>
+        <button class="save" id="d-submit" type="button">上传菜品</button>
+      </div>
+    </div>
+    <div class="d-card"><h3>菜品清单</h3>${list}</div>`;
+}
+
+async function onAddDish() {
+  if (state.busy) return;
+  const title = $('#d-title') ? $('#d-title').value.trim() : '';
+  const file = $('#d-file') && $('#d-file').files[0];
+  if (!title && !file) { toast('请填写菜名或选择图片', true); return; }
+
+  const fd = new FormData();
+  fd.append('title', title);
+  fd.append('note', $('#d-note') ? $('#d-note').value.trim() : '');
+  fd.append('member_id', $('#d-member') ? $('#d-member').value : '');
+  if (file) fd.append('file', file);
+
+  state.busy = true;
+  const btn = $('#d-submit');
+  if (btn) { btn.disabled = true; btn.textContent = '上传中…'; }
+  try {
+    await api('api/dishes', { method: 'POST', body: fd });
+    toast('菜品已上传');
+    state.dishes = null;
+    await loadDishes();
+  } catch (err) {
+    toast('上传失败：' + err.message, true);
+  } finally {
+    state.busy = false;
+    if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = '上传菜品'; }
+  }
+}
+
+async function onDishStatus(id, status) {
+  if (state.busy) return;
+  state.busy = true;
+  try {
+    await api(`api/dishes/${id}/status`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status }),
+    });
+    state.dishes = null;
+    await loadDishes();
+  } catch (err) {
+    toast('更新失败：' + err.message, true);
+  } finally {
+    state.busy = false;
+  }
+}
+
+async function onDeleteDish(id) {
+  if (state.busy) return;
+  if (!window.confirm('删除这道菜？')) return;
+  state.busy = true;
+  try {
+    await api(`api/dishes/${id}`, { method: 'DELETE' });
+    toast('已删除');
+    state.dishes = null;
+    await loadDishes();
+  } catch (err) {
+    toast('删除失败：' + err.message, true);
+  } finally {
+    state.busy = false;
+  }
 }
 
 // ---------- 库存 ----------
@@ -788,11 +946,9 @@ function dayKey(occurredAt) {
   return String(occurredAt || '').slice(0, 10);
 }
 
-function renderEntries(items) {
-  const list = $('#m-list');
+function entriesHtml(items, emptyText) {
   if (!items.length) {
-    list.innerHTML = '<div class="empty">这个月还没有账单</div>';
-    return;
+    return `<div class="empty">${esc(emptyText || '这个月还没有账单')}</div>`;
   }
   let html = '';
   let lastDay = '';
@@ -816,7 +972,11 @@ function renderEntries(items) {
       <span class="entry-amt ${e.type}">${isIncome ? '+' : '−'}${esc(e.amount)}</span>
     </button>`;
   }
-  list.innerHTML = html;
+  return html;
+}
+
+function renderEntries(items) {
+  $('#m-list').innerHTML = entriesHtml(items);
 }
 
 function updateSummary(stat) {
@@ -873,26 +1033,30 @@ function setFilter(filter) {
 // ---------- 总览 ----------
 async function loadOverview() {
   const period = state.month || currentMonth();
-  ['ov-budget', 'ov-usage', 'ov-plans', 'ov-stock'].forEach((id) => {
+  ['ov-budget', 'ov-usage', 'ov-plans', 'ov-dishes', 'ov-stock'].forEach((id) => {
     const el = $('#' + id);
     if (el) el.textContent = '加载中…';
   });
   try {
-    const [dash, plans, stock] = await Promise.all([
+    const [dash, plans, stock, dishes] = await Promise.all([
       api(`api/dashboard?period=${period}`),
       api('api/plans'),
       api('api/stock/summary'),
+      api('api/dishes').catch(() => []), // 点菜不可用时不影响其它总览数据
     ]);
     state.overview = dash;
     state.plans = plans || [];
     state.stock = stock;
+    state.dishes = dishes || [];
+    const want = state.dishes.filter((d) => d.status === 'want').length;
     $('#ov-budget').textContent = `已分配 ${dash.allocated} · 已用 ${dash.used}`;
     $('#ov-usage').textContent = `收入 ${dash.income} · 支出 ${dash.expense}`;
     const active = state.plans.filter((p) => p.status === 'active').length;
     $('#ov-plans').textContent = `${active} 进行中 · 共 ${state.plans.length} 张`;
+    $('#ov-dishes').textContent = `${want} 道想吃 · 共 ${state.dishes.length} 道`;
     $('#ov-stock').textContent = `${stock.total_items || 0} 项 · ${stock.expiring_soon || 0} 项临期`;
   } catch (err) {
-    ['ov-budget', 'ov-usage', 'ov-plans', 'ov-stock'].forEach((id) => {
+    ['ov-budget', 'ov-usage', 'ov-plans', 'ov-dishes', 'ov-stock'].forEach((id) => {
       const el = $('#' + id);
       if (el) el.textContent = '加载失败';
     });
@@ -950,6 +1114,16 @@ function bind() {
   $('#m-sub-body').addEventListener('click', (ev) => {
     const openBtn = ev.target.closest('#e-open');
     if (openBtn) { openSub('entry-edit', Number(openBtn.dataset.entryId)); return; }
+    const budgetBtn = ev.target.closest('[data-budget-id]');
+    if (budgetBtn) { openSub('budget-entries', Number(budgetBtn.dataset.budgetId)); return; }
+    const entryBtn = ev.target.closest('[data-entry-id]');
+    if (entryBtn) { openSub('entry', Number(entryBtn.dataset.entryId)); return; }
+    const addDishBtn = ev.target.closest('#d-submit');
+    if (addDishBtn) { onAddDish(); return; }
+    const dishStatusBtn = ev.target.closest('[data-dish-status]');
+    if (dishStatusBtn) { onDishStatus(Number(dishStatusBtn.dataset.dishStatus), dishStatusBtn.dataset.status); return; }
+    const dishDelBtn = ev.target.closest('[data-dish-delete]');
+    if (dishDelBtn) { onDeleteDish(Number(dishDelBtn.dataset.dishDelete)); return; }
     const typeBtn = ev.target.closest('#e-type button');
     if (typeBtn) { setEditType(typeBtn.dataset.type); return; }
     const chip = ev.target.closest('.tag-chip');

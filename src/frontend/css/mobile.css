@@ -283,7 +283,19 @@ main { padding: 16px 16px calc(var(--tab-h) + 28px + env(safe-area-inset-bottom)
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .toast.bad { background: rgba(160,30,30,.95); }
 
-/* 库存详情：可点的库存项 + 消耗/损耗按钮 */
+/* 点菜：上传想吃的 + 菜品清单 */
+.dish-form { display: grid; gap: 10px; }
+.dish-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dish-item { display: grid; grid-template-columns: 72px 1fr; gap: 12px; align-items: start; border: 1px solid var(--line); border-radius: 13px; padding: 10px; background: var(--card); }
+.dish-img { width: 72px; height: 72px; border-radius: 10px; object-fit: cover; background: var(--bg); }
+.dish-noimg { width: 72px; height: 72px; display: grid; place-content: center; border-radius: 10px; background: var(--bg); color: var(--muted); font-size: 12px; }
+.dish-main { min-width: 0; display: grid; gap: 5px; }
+.dish-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+.dish-btn { padding: 6px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
+.dish-btn:active { background: var(--brand-weak); }
+.dish-btn.danger { color: var(--danger); }
+
+/* 可点开的库存项 / 预算项；库存详情的消耗、损耗按钮 */
 .d-item-btn {
   width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer;
   background: var(--card);

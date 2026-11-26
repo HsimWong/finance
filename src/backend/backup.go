@@ -19,7 +19,7 @@ import (
 //  3. 保留下方「变更前强制备份」逻辑 —— 版本落后时先备份再改，备份失败即中止启动。
 //
 // 备份使用 VACUUM INTO，生成包含 WAL 已提交数据的单文件一致性快照。
-const schemaVersion = 5
+const schemaVersion = 6
 
 // migrations[版本号] = 从「版本号-1」升级到「版本号」要执行的语句。
 // v1 只是给既有库打版本号标记（表结构由 schemaStatements 幂等维护），无破坏性语句。
@@ -120,6 +120,10 @@ var migrations = map[int][]string{
 		// 内置 6 类由 openDB 里的 seedStockCategories 在表为空时写入。
 		// 不改动任何现有库存项：它们的 category_key / category_name 原样保留，
 		// 品类表建好后 name 反查、保质期计算、OCR 关键词都能从表里读到。
+	},
+	6: {
+		// v6 新增「点菜」：dish_wishes 表由 schemaStatements 幂等创建，
+		// 图片复用 screenshots（image_id 外键），不迁移也不改动任何现有流水/库存。
 	},
 }
 
@@ -354,6 +358,7 @@ func dataFingerprint(d *sql.DB) string {
 		`SELECT COUNT(*) FROM stock_movements`,
 		`SELECT COUNT(*), COALESCE(SUM(budget_cents),0) FROM allocations`,
 		`SELECT COUNT(*) FROM entry_tags`,
+		`SELECT COUNT(*) FROM dish_wishes`,
 		`SELECT COUNT(*) FROM categories`,
 		`SELECT COUNT(*) FROM members`,
 		`SELECT COUNT(*) FROM tags`,

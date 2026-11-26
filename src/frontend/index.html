@@ -17,9 +17,11 @@
     <button data-tab="alerts">未分类<span class="badge" id="alert-badge" hidden>0</span></button>
     <button data-tab="budgets">预算</button>
     <button data-tab="plans">计划单<span class="badge" id="plan-badge" hidden>0</span></button>
+    <button data-tab="dishes">点菜</button>
     <button data-tab="stock">库存</button>
     <button data-tab="report">统计</button>
     <button data-tab="settings">基础数据</button>
+    <button data-tab="changelog">更新日志</button>
   </nav>
   <label class="period-picker">月份 <input type="month" id="global-period"></label>
   <a class="mobile-switch" href="./?desktop=0" title="切回手机极简页（只上传账单）">手机版</a>
@@ -206,6 +208,15 @@
     </div>
   </section>
 
+  <!-- 点菜（只读） -->
+  <section class="tab" id="tab-dishes">
+    <div class="section-head"><h2>点菜 · 想吃什么</h2><span class="muted" id="dish-summary"></span></div>
+    <div class="card">
+      <p class="muted">家庭成员在手机版上传想吃的菜；这里只读展示，不联动账目、预算和库存。</p>
+      <div id="dish-list" class="table-wrap"></div>
+    </div>
+  </section>
+
   <!-- 统计 -->
   <section class="tab" id="tab-report">
     <div class="section-head"><h2>细分统计</h2><span class="muted">成员 × 分类 × 标签 × 时间段，自由组合</span></div>
@@ -317,6 +328,15 @@
     <div class="card">
       <h3>出入库记录</h3>
       <div id="stock-movements" class="table-wrap"></div>
+    </div>
+  </section>
+
+  <!-- 更新日志 -->
+  <section class="tab" id="tab-changelog">
+    <div class="section-head"><h2>更新日志</h2><span class="muted" id="changelog-summary"></span></div>
+    <div class="card">
+      <p class="muted">记录本机账本每次功能变更；按时间倒序显示。</p>
+      <div id="changelog-list" class="changelog"></div>
     </div>
   </section>
 

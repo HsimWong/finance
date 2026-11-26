@@ -10,6 +10,7 @@ const state = {
   tab: 'dashboard',
   allocations: [],
   plans: [],
+  dishes: [],
   screenshots: [],
   recognition: null,
   ocrAvailable: false,
@@ -230,6 +231,47 @@ function renderPlans() {
     : '<div class="empty">还没有计划单，先在左侧建一张并关联预算</div>';
 }
 
+// 点菜：电脑端只读，上传/标记/删除都在手机版完成。
+async function loadDishes() {
+  const items = await get('api/dishes');
+  state.dishes = items || [];
+  const want = state.dishes.filter((d) => d.status === 'want').length;
+  $('#dish-summary').textContent = `共 ${state.dishes.length} 道 · 想吃 ${want} · 已做 ${state.dishes.length - want}`;
+  $('#dish-list').innerHTML = state.dishes.length
+    ? `<table>
+        <thead><tr><th>图片</th><th>菜名</th><th>点菜人</th><th>备注</th><th>状态</th><th>上传时间</th></tr></thead>
+        <tbody>${state.dishes.map((d) => {
+          const finished = d.status === 'done';
+          return `<tr>
+            <td>${d.image_id ? `<img class="dish-thumb" src="${imageUrl(d.image_id)}" alt="菜品图片">` : '—'}</td>
+            <td><b>${esc(d.title)}</b></td>
+            <td>${esc(d.member_name || '—')}</td>
+            <td class="note">${esc(d.note || '')}</td>
+            <td><span class="pill ${finished ? 'done' : 'doing'}">${finished ? '已做' : '想吃'}</span></td>
+            <td>${esc(String(d.created_at || '').replace('T', ' ').slice(0, 16))}</td>
+          </tr>`;
+        }).join('')}</tbody>
+      </table>`
+    : '<div class="empty">还没有点菜记录，可在手机版上传想吃什么</div>';
+}
+
+// 更新日志：读取前端静态 changelog.json，避免每次改日志都要动后端。
+async function loadChangelog() {
+  const items = await get('changelog.json');
+  const list = items || [];
+  $('#changelog-summary').textContent = `共 ${list.length} 次更新`;
+  $('#changelog-list').innerHTML = list.length
+    ? list.map((e) => `<article class="changelog-item">
+        <div class="changelog-head">
+          <b>${esc(e.title)}</b>
+          <span class="pill ${e.tag === '修复' ? 'over' : e.tag === '改进' ? 'doing' : 'done'}">${esc(e.tag || '更新')}</span>
+          <span class="changelog-date">${esc(e.date || '')}</span>
+        </div>
+        <ul>${(e.items || []).map((s) => `<li>${esc(s)}</li>`).join('')}</ul>
+      </article>`).join('')
+    : '<div class="empty">暂无更新日志</div>';
+}
+
 function entryTable(items, withActions = false) {
   if (!items || !items.length) return '<div class="empty">暂无流水</div>';
   const head = `<thead><tr><th>时间</th><th>类型</th><th>金额</th><th>成员</th><th>分类</th><th>标签</th><th>预算</th><th>备注</th><th>截图</th>${withActions ? '<th>操作</th>' : ''}</tr></thead>`;
@@ -386,9 +428,11 @@ async function refreshTab(tab) {
       state.plans = await get('api/plans');
       fillSelects(); renderPlans(); refreshPlanBadge();
       break;
+    case 'dishes': await loadDishes(); break;
     case 'report': await loadReport(); break;
     case 'stock': await loadStock(); break;
     case 'settings': renderSettings(); break;
+    case 'changelog': await loadChangelog(); break;
   }
   await refreshAlertBadge();
 }

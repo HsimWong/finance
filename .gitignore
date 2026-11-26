@@ -37,6 +37,7 @@ src/backend/$(pwd)/
 .chrome-stderr.txt
 .chrome-stdout.txt
 .verify-*.mjs
+.verify-*-root/
 .verify-root/
 .verify-edit-root/
 .chrome-edit-verify*/

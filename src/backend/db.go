@@ -176,6 +176,18 @@ var schemaStatements = []string{
 	`CREATE INDEX IF NOT EXISTS idx_stock_entry ON stock_items(entry_id)`,
 	`CREATE INDEX IF NOT EXISTS idx_stock_category ON stock_items(category_key)`,
 	`CREATE INDEX IF NOT EXISTS idx_stock_expiry ON stock_items(expiry_date)`,
+	`CREATE TABLE IF NOT EXISTS dish_wishes (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		title TEXT NOT NULL,
+		note TEXT NOT NULL DEFAULT '',
+		image_id INTEGER REFERENCES screenshots(id) ON DELETE SET NULL,
+		member_id INTEGER REFERENCES members(id) ON DELETE SET NULL,
+		status TEXT NOT NULL DEFAULT 'want' CHECK(status IN ('want', 'done')),
+		created_at TEXT NOT NULL,
+		updated_at TEXT NOT NULL,
+		done_at TEXT
+	)`,
+	`CREATE INDEX IF NOT EXISTS idx_dish_wishes_status ON dish_wishes(status, created_at)`,
 }
 
 type seedCategory struct {

@@ -140,6 +140,20 @@ type Entry struct {
 	UpdatedAt      string `json:"updated_at"`
 }
 
+// DishWish 家庭成员想吃的菜；图片复用 screenshots，不参与记账/库存。
+type DishWish struct {
+	ID         int64  `json:"id"`
+	Title      string `json:"title"`
+	Note       string `json:"note"`
+	ImageID    *int64 `json:"image_id"`
+	MemberID   *int64 `json:"member_id"`
+	MemberName string `json:"member_name"`
+	Status     string `json:"status"`
+	CreatedAt  string `json:"created_at"`
+	UpdatedAt  string `json:"updated_at"`
+	DoneAt     string `json:"done_at"`
+}
+
 type Allocation struct {
 	ID             int64   `json:"id"`
 	Period         string  `json:"period"`
@@ -195,12 +209,12 @@ type entryInput struct {
 	ScreenshotID *int64  `json:"screenshot_id"`
 	Source       string  `json:"source"`
 	Note         string  `json:"note"`
-	TagIDs     []int64 `json:"tag_ids"`
+	TagIDs       []int64 `json:"tag_ids"`
 	// SyncStock 显式声明本次是否同步库存，不传/false 表示完全不碰库存。
 	// 为 true 时以 StockItems 为准重建本流水的自动入库项；传空数组即清空自动项。
 	// 用户手工维护的库存（auto_created=0）任何时候都不受影响。
-	SyncStock  bool              `json:"sync_stock"`
-	StockItems []stockItemInput  `json:"stock_items"`
+	SyncStock  bool             `json:"sync_stock"`
+	StockItems []stockItemInput `json:"stock_items"`
 }
 
 type allocationInput struct {
