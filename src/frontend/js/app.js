@@ -272,6 +272,27 @@ async function loadChangelog() {
     : '<div class="empty">暂无更新日志</div>';
 }
 
+// 数据导出：读取可导出表清单，点击按钮触发浏览器下载（走现有登录态）。
+async function loadExport() {
+  const tables = await get('api/export/tables');
+  const list = tables || [];
+  $('#export-summary').textContent = `共 ${list.length} 张表`;
+  $('#export-list').innerHTML = list.map((t) => `<div class="export-row">
+    <span><b>${esc(t.title)}</b><span class="muted"> · ${esc(t.file)}</span></span>
+    <button type="button" class="btn mini" data-export-table="${esc(t.key)}">下载 CSV</button>
+  </div>`).join('') || '<div class="empty">暂无可导出数据</div>';
+}
+
+function downloadCSV(table) {
+  const url = 'api/export/csv' + (table ? '?table=' + encodeURIComponent(table) : '');
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = '';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
 function entryTable(items, withActions = false) {
   if (!items || !items.length) return '<div class="empty">暂无流水</div>';
   const head = `<thead><tr><th>时间</th><th>类型</th><th>金额</th><th>成员</th><th>分类</th><th>标签</th><th>预算</th><th>备注</th><th>截图</th>${withActions ? '<th>操作</th>' : ''}</tr></thead>`;
@@ -433,6 +454,7 @@ async function refreshTab(tab) {
     case 'stock': await loadStock(); break;
     case 'settings': renderSettings(); break;
     case 'changelog': await loadChangelog(); break;
+    case 'export': await loadExport(); break;
   }
   await refreshAlertBadge();
 }
@@ -649,6 +671,11 @@ function bindEvents() {
   $('#nav').addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-tab]');
     if (btn) switchTab(btn.dataset.tab);
+  });
+  $('#export-all').addEventListener('click', () => downloadCSV('all'));
+  $('#export-list').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-export-table]');
+    if (btn) downloadCSV(btn.dataset.exportTable);
   });
 
   $('#global-period').addEventListener('change', async (e) => {

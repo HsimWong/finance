@@ -1138,6 +1138,15 @@ function bind() {
       return;
     }
   });
+  $('#m-export').addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.href = 'api/export/csv';
+    a.download = '';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    toast('正在下载全部数据（zip）');
+  });
   $('#m-reload').addEventListener('click', () => { loadOverview(); loadList(); updateToday(); toast('已刷新'); });
   $('#m-install').addEventListener('click', promptInstall);
   $('#m-install2').addEventListener('click', promptInstall);

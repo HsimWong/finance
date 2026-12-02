@@ -22,6 +22,7 @@
     <button data-tab="report">统计</button>
     <button data-tab="settings">基础数据</button>
     <button data-tab="changelog">更新日志</button>
+    <button data-tab="export">导出数据</button>
   </nav>
   <label class="period-picker">月份 <input type="month" id="global-period"></label>
   <a class="mobile-switch" href="./?desktop=0" title="切回手机极简页（只上传账单）">手机版</a>
@@ -337,6 +338,17 @@
     <div class="card">
       <p class="muted">记录本机账本每次功能变更；按时间倒序显示。</p>
       <div id="changelog-list" class="changelog"></div>
+    </div>
+  </section>
+
+  <!-- 导出数据 -->
+  <section class="tab" id="tab-export">
+    <div class="section-head"><h2>数据导出</h2><span class="muted" id="export-summary"></span></div>
+    <div class="card">
+      <p class="muted">导出为 CSV（UTF-8 BOM，Excel 直接打开不乱码），金额已从分换算为元。只导出数据，图片仅导出清单。</p>
+      <p><button type="button" class="btn primary" id="export-all">⬇ 导出全部（zip，含所有表）</button></p>
+      <h3>按表导出</h3>
+      <div id="export-list" class="export-list"></div>
     </div>
   </section>
 

@@ -176,6 +176,10 @@ legend { color: var(--muted); font-size: 12px; padding: 0 6px; }
 .changelog-date { color: var(--muted); font-size: 12px; }
 .changelog ul { margin: 8px 0 0; padding-left: 20px; }
 .changelog li { margin: 3px 0; }
+.export-list { display: grid; gap: 6px; margin-top: 8px; }
+.export-row { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); }
+.export-row .muted { font-size: 12px; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th, td { padding: 10px 10px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
 th { color: var(--muted); font-weight: 600; font-size: 12px; background: var(--bg); }

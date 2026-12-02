@@ -15,6 +15,9 @@ const maxScreenshotBytes = 10 << 20 // 10 MiB
 func registerAPI(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/meta", handleMeta)
 
+	mux.HandleFunc("GET /api/export/tables", handleExportTables)
+	mux.HandleFunc("GET /api/export/csv", handleExportCSV)
+
 	mux.HandleFunc("POST /api/members", handleCreateMember)
 	mux.HandleFunc("PATCH /api/members/{id}", handleUpdateMember)
 	mux.HandleFunc("DELETE /api/members/{id}", handleDeleteMember)
